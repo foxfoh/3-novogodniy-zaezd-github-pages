@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Новогодний Заезд — Зимние Гонки Деда Мороза и Санты</title>
+  <meta name="description" content="2D новогодняя аркадная гонка с физикой подвески, SVG-графикой, прокачкой транспорта Деда Мороза и оленьей упряжки Санта Клауса.">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Игровое поле Новогоднего Заезда"></canvas>
+
+    <!-- Игровой HUD во время заезда -->
+    <div id="hud-layer" class="hud-layer hidden">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill" title="Пройденная дистанция">
+            <span id="hud-icon-flag"></span>
+            <span class="stat-label">Путь:</span>
+            <span id="hud-distance" class="stat-value">0 м</span>
+          </div>
+          <div class="stat-pill" title="Собранные новогодние монеты">
+            <span id="hud-icon-coin"></span>
+            <span class="stat-label">Монеты:</span>
+            <span id="hud-coins" class="stat-value gold">0</span>
+          </div>
+          <div class="fuel-pill" title="Запас новогоднего заряда и расстояние до следующей канистры">
+            <span id="hud-icon-fuel"></span>
+            <div class="fuel-track" role="progressbar" aria-label="Запас топлива" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="hud-fuel-bar">
+              <div id="hud-fuel-fill" class="fuel-fill"></div>
+            </div>
+            <span id="hud-next-fuel" class="stat-label">~30 м</span>
+          </div>
+          <div class="stat-pill" id="hud-surface-pill" title="Текущее покрытие под колёсами">
+            <span id="hud-surface-dot" class="surface-dot"></span>
+            <span id="hud-surface-name" class="stat-label" style="color: #f8fafc;">Снег</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" id="btn-hud-sound" class="icon-btn" aria-label="Переключить звук" title="Звук (M)"></button>
+          <button type="button" id="btn-hud-pause" class="icon-btn" aria-label="Пауза" title="Пауза (P / Esc)"></button>
+        </div>
+      </div>
+
+      <div id="fuel-warning" class="fuel-warning hidden" role="status" aria-live="polite">
+        <span>Мало заряда! Ищите изумрудную канистру</span>
+      </div>
+
+      <div id="trick-feed" class="trick-feed" aria-live="polite"></div>
+
+      <div class="hud-bottom">
+        <button type="button" id="btn-pedal-brake" class="pedal-btn pedal-brake" aria-label="Тормоз и наклон вперёд">
+          <span id="icon-pedal-brake" class="pedal-icon"></span>
+          <span class="pedal-title">Тормоз</span>
+          <span class="pedal-hint">A / Влево</span>
+        </button>
+
+        <div class="hud-gauges" aria-hidden="true">
+          <div class="gauge-item">
+            <span id="hud-speed" class="gauge-val">0</span>
+            <span class="gauge-sub">км/ч</span>
+          </div>
+          <div class="gauge-divider"></div>
+          <div class="gauge-item">
+            <span id="hud-best" class="gauge-val">0 м</span>
+            <span class="gauge-sub">рекорд</span>
+          </div>
+        </div>
+
+        <button type="button" id="btn-pedal-gas" class="pedal-btn pedal-gas" aria-label="Газ и откидывание назад">
+          <span id="icon-pedal-gas" class="pedal-icon"></span>
+          <span class="pedal-title">Газ</span>
+          <span class="pedal-hint">D / Вправо</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Главное меню: Выбор героя, Мастерская и Сохранения JSON -->
+    <div id="menu-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="menu-main-title">
+      <div class="modal-panel">
+        <div class="menu-header">
+          <div class="brand-block">
+            <div id="brand-emblem" class="brand-emblem"></div>
+            <div>
+              <h1 id="menu-main-title" class="brand-title">Новогодний Заезд</h1>
+              <p class="brand-subtitle">Зимнее приключение по снежным вершинам, катку и слякоти</p>
+            </div>
+          </div>
+
+          <div class="header-wallet">
+            <div class="stat-pill">
+              <span id="menu-icon-coin"></span>
+              <span id="menu-wallet-coins" class="stat-value gold">200</span>
+            </div>
+            <button type="button" id="btn-menu-sound" class="icon-btn" aria-label="Переключить звук" title="Включить или выключить звук"></button>
+          </div>
+        </div>
+
+        <div class="menu-tabs" role="tablist" aria-label="Разделы меню">
+          <button type="button" id="tab-btn-race" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-panel-race">
+            <span id="tab-icon-race"></span>
+            <span>Герой и трасса</span>
+          </button>
+          <button type="button" id="tab-btn-garage" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-panel-garage">
+            <span id="tab-icon-garage"></span>
+            <span>Мастерская</span>
+          </button>
+          <button type="button" id="tab-btn-save" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-panel-save">
+            <span id="tab-icon-save"></span>
+            <span>Прогресс JSON</span>
+          </button>
+        </div>
+
+        <!-- Вкладка 1: Выбор персонажа и трассы -->
+        <div id="tab-panel-race" role="tabpanel" aria-labelledby="tab-btn-race">
+          <div class="section-label">Выберите водителя и новогодний транспорт</div>
+          <div id="driver-grid" class="driver-grid"></div>
+
+          <div class="section-label" style="margin-top: 16px;">Выберите зимнюю карту</div>
+          <div id="track-grid" class="track-grid"></div>
+        </div>
+
+        <!-- Вкладка 2: Мастерская улучшений -->
+        <div id="tab-panel-garage" class="hidden-tab" role="tabpanel" aria-labelledby="tab-btn-garage">
+          <div id="garage-driver-label" class="section-label">Улучшения транспорта</div>
+          <div id="upgrades-grid" class="upgrades-grid"></div>
+        </div>
+
+        <!-- Вкладка 3: Сохранение в localStorage, Экспорт и Импорт JSON -->
+        <div id="tab-panel-save" class="hidden-tab save-panel" role="tabpanel" aria-labelledby="tab-btn-save">
+          <div class="section-label">Автосохранение и перенос прогресса (JSON)</div>
+          <div class="save-summary-row">
+            <div class="result-box">
+              <div class="result-box-label">Накоплено монет</div>
+              <div id="save-stat-coins" class="result-box-val" style="color: var(--accent-gold);">200</div>
+            </div>
+            <div class="result-box">
+              <div class="result-box-label">Лучший рекорд</div>
+              <div id="save-stat-best" class="result-box-val" style="color: var(--accent-ice);">0 м</div>
+            </div>
+            <div class="result-box">
+              <div class="result-box-label">Всего заездов</div>
+              <div id="save-stat-runs" class="result-box-val">0</div>
+            </div>
+          </div>
+
+          <div class="save-actions-row">
+            <button type="button" id="btn-export-file" class="secondary-cta">
+              <span>Скачать .JSON</span>
+            </button>
+            <button type="button" id="btn-copy-json" class="secondary-cta">
+              <span>Скопировать JSON</span>
+            </button>
+            <div>
+              <input type="file" id="input-import-file" class="sr-only-input" accept=".json,application/json">
+              <label for="input-import-file" class="file-upload-label">
+                <span>Загрузить файл .JSON</span>
+              </label>
+            </div>
+            <button type="button" id="btn-reset-save" class="danger-cta">
+              <span>Сбросить прогресс</span>
+            </button>
+          </div>
+
+          <div class="json-box-wrap">
+            <label for="json-textarea" class="json-label">JSON-код сохранения (можно скопировать или вставить для импорта):</label>
+            <textarea id="json-textarea" class="json-textarea" rows="5" spellcheck="false" placeholder='{"version":1,"coins":200,...}'></textarea>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <div id="json-feedback" class="json-feedback" role="status" aria-live="polite"></div>
+              <button type="button" id="btn-import-text" class="secondary-cta">
+                <span>Применить JSON из поля</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-footer">
+          <div class="controls-tip">
+            <span>Управление:</span>
+            <span class="kbd">D</span>/<span class="kbd">→</span> Газ (откидывает назад)
+            <span class="kbd">A</span>/<span class="kbd">←</span> Тормоз (наклон вперёд)
+          </div>
+          <button type="button" id="btn-start-race" class="primary-cta">
+            <span id="icon-start-play"></span>
+            <span>Начать заезд!</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модальное окно паузы -->
+    <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-panel compact">
+        <h2 id="pause-title" class="result-title">Пауза</h2>
+        <p class="brand-subtitle">Зимняя трасса ждёт продолжения заезда</p>
+        <div class="result-actions">
+          <button type="button" id="btn-resume-race" class="primary-cta">Продолжить</button>
+          <button type="button" id="btn-pause-restart" class="secondary-cta">Заново</button>
+          <button type="button" id="btn-pause-menu" class="secondary-cta">В меню</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модальное окно итогов заезда -->
+    <div id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-panel compact">
+        <h2 id="gameover-title" class="result-title">Заезд завершён!</h2>
+        <p id="gameover-reason" class="result-reason"></p>
+
+        <div class="result-stats-grid">
+          <div class="result-box">
+            <div class="result-box-label">Дистанция</div>
+            <div id="res-distance" class="result-box-val">0 м</div>
+          </div>
+          <div class="result-box">
+            <div class="result-box-label">Лучший рекорд</div>
+            <div id="res-best" class="result-box-val" style="color: var(--accent-ice);">0 м</div>
+          </div>
+          <div class="result-box">
+            <div class="result-box-label">Собрано за заезд</div>
+            <div id="res-coins" class="result-box-val" style="color: var(--accent-gold);">+0</div>
+          </div>
+          <div class="result-box">
+            <div class="result-box-label">Трюки и подарки</div>
+            <div id="res-tricks" class="result-box-val">0</div>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" id="btn-retry-race" class="primary-cta">Ещё заезд!</button>
+          <button type="button" id="btn-gameover-garage" class="secondary-cta">В мастерскую</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-msg" class="toast-msg hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./js/svg-assets.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/physics.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>
